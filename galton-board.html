@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Galton Board — Binomial Distribution</title>
+<style>
+  :root{
+    --bg-0:#0f1226;
+    --bg-1:#1a1f44;
+    --accent:#7c5cff;
+    --accent-2:#22d3ee;
+    --ball:#ffd166;
+    --peg:#8b93c7;
+    --bar:#7c5cff;
+    --bar-2:#22d3ee;
+    --text:#e8ecff;
+    --muted:#9aa3d4;
+    --panel:rgba(255,255,255,.05);
+    --panel-border:rgba(255,255,255,.10);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;height:100%}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    color:var(--text);
+    background:
+      radial-gradient(1200px 700px at 75% -10%, #2a2f63 0%, transparent 55%),
+      radial-gradient(900px 600px at 10% 110%, #1f2a55 0%, transparent 50%),
+      linear-gradient(160deg, var(--bg-0), var(--bg-1));
+    min-height:100vh;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+  }
+  header{
+    text-align:center;
+    margin:32px 16px 8px;
+  }
+  header h1{
+    font-size:clamp(24px,4vw,40px);
+    margin:0;
+    font-weight:800;
+    letter-spacing:-.5px;
+    background:linear-gradient(90deg,var(--accent),var(--accent-2));
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+  }
+  header p{
+    margin:6px 0 0;
+    color:var(--muted);
+    font-size:15px;
+  }
+  .stage{
+    display:flex;
+    flex-wrap:wrap;
+    gap:20px;
+    align-items:flex-start;
+    justify-content:center;
+    width:100%;
+    max-width:1080px;
+    padding:18px 16px 40px;
+  }
+  .board-wrap{
+    background:var(--panel);
+    border:1px solid var(--panel-border);
+    border-radius:20px;
+    padding:14px;
+    box-shadow:0 20px 60px rgba(0,0,0,.35);
+    backdrop-filter:blur(6px);
+  }
+  canvas{display:block;border-radius:12px}
+  .panel{
+    width:280px;
+    background:var(--panel);
+    border:1px solid var(--panel-border);
+    border-radius:20px;
+    padding:20px;
+    box-shadow:0 20px 60px rgba(0,0,0,.35);
+    backdrop-filter:blur(6px);
+  }
+  .panel h2{
+    font-size:13px;text-transform:uppercase;letter-spacing:1.5px;
+    color:var(--muted);margin:0 0 14px;font-weight:700;
+  }
+  .btn-row{display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+  button{
+    flex:1;
+    min-width:80px;
+    cursor:pointer;
+    border:none;
+    border-radius:12px;
+    padding:12px 14px;
+    font-size:14px;
+    font-weight:700;
+    color:#fff;
+    transition:transform .08s ease, filter .15s ease, opacity .15s ease;
+    background:linear-gradient(135deg,var(--accent),#5b3ff0);
+  }
+  button:hover{filter:brightness(1.1)}
+  button:active{transform:translateY(1px) scale(.99)}
+  button.secondary{background:linear-gradient(135deg,#2b3168,#222a55);border:1px solid var(--panel-border)}
+  button.ghost{background:transparent;border:1px solid var(--panel-border);color:var(--muted)}
+  button:disabled{opacity:.4;cursor:not-allowed}
+  .full{flex:1 0 100%}
+  .control{margin-bottom:18px}
+  .control label{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin-bottom:8px}
+  .control label b{color:var(--text);font-variant-numeric:tabular-nums}
+  input[type=range]{
+    -webkit-appearance:none;appearance:none;width:100%;height:6px;border-radius:6px;
+    background:rgba(255,255,255,.14);outline:none;
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;width:18px;height:18px;border-radius:50%;
+    background:var(--accent-2);cursor:pointer;border:3px solid #0f1226;
+    box-shadow:0 0 0 1px var(--accent-2);
+  }
+  input[type=range]::-moz-range-thumb{
+    width:18px;height:18px;border-radius:50%;background:var(--accent-2);
+    cursor:pointer;border:3px solid #0f1226;
+  }
+  .stats{
+    display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px;
+  }
+  .stat{
+    background:rgba(255,255,255,.04);border:1px solid var(--panel-border);
+    border-radius:12px;padding:10px 12px;
+  }
+  .stat .k{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+  .stat .v{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums;margin-top:2px}
+  .legend{display:flex;gap:16px;font-size:12px;color:var(--muted);margin-top:14px;justify-content:center}
+  .legend span{display:flex;align-items:center;gap:6px}
+  .dot{width:12px;height:12px;border-radius:3px}
+  footer{color:var(--muted);font-size:12px;margin:0 16px 28px;text-align:center;max-width:760px}
+</style>
+</head>
+<body>
+  <header>
+    <h1>Galton Board</h1>
+    <p>A live demonstration of the binomial distribution → the normal curve</p>
+  </header>
+
+  <div class="stage">
+    <div class="board-wrap">
+      <canvas id="board" width="560" height="640"></canvas>
+      <div class="legend">
+        <span><i class="dot" style="background:var(--ball)"></i> Falling ball</span>
+        <span><i class="dot" style="background:linear-gradient(180deg,#22d3ee,#7c5cff)"></i> Count per bin</span>
+        <span><i class="dot" style="background:#ff7ab6"></i> Theoretical curve</span>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Controls</h2>
+      <div class="btn-row">
+        <button id="drop">Drop 1</button>
+        <button id="start">▶ Start</button>
+      </div>
+      <div class="btn-row">
+        <button id="stop" class="secondary">⏸ Stop</button>
+        <button id="reset" class="ghost">↺ Restart</button>
+      </div>
+
+      <div class="control">
+        <label>Number of balls <b id="ballsVal">300</b></label>
+        <input type="range" id="balls" min="10" max="2000" step="10" value="300">
+      </div>
+      <div class="control">
+        <label>Rows of pegs (n) <b id="rowsVal">12</b></label>
+        <input type="range" id="rows" min="4" max="18" step="1" value="12">
+      </div>
+      <div class="control">
+        <label>Drop speed <b id="speedVal">Normal</b></label>
+        <input type="range" id="speed" min="1" max="5" step="1" value="3">
+      </div>
+
+      <div class="stats">
+        <div class="stat"><div class="k">Dropped</div><div class="v" id="dropped">0</div></div>
+        <div class="stat"><div class="k">Landed</div><div class="v" id="landed">0</div></div>
+        <div class="stat"><div class="k">Mean bin</div><div class="v" id="mean">—</div></div>
+        <div class="stat"><div class="k">Std dev</div><div class="v" id="std">—</div></div>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    Each ball bounces left or right at every peg with equal probability. With <em>n</em> rows, the bin a ball lands in equals its number of right-bounces — exactly a Binomial(n, ½). Drop enough balls and the bell-shaped normal distribution emerges.
+  </footer>
+
+<script>
+(() => {
+  const canvas = document.getElementById('board');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+
+  // UI
+  const $ = id => document.getElementById(id);
+  const els = {
+    drop:$('drop'), start:$('start'), stop:$('stop'), reset:$('reset'),
+    balls:$('balls'), ballsVal:$('ballsVal'),
+    rows:$('rows'), rowsVal:$('rowsVal'),
+    speed:$('speed'), speedVal:$('speedVal'),
+    dropped:$('dropped'), landed:$('landed'), mean:$('mean'), std:$('std')
+  };
+
+  // Geometry / state
+  let ROWS, BINS, pegGapX, pegGapY, topY, binTopY;
+  const centerX = W/2;
+  let pegs = [];
+  let bins = [];          // counts per bin
+  let balls = [];         // active falling balls
+  let stacked = [];       // landed balls drawn as little dots in bins
+  let droppedCount = 0, landedCount = 0;
+  let streaming = false, toDrop = 0, dropTimer = 0;
+
+  const GRAV = 0.42;
+  const BALL_R = 5;
+
+  function setupGeometry(){
+    ROWS = parseInt(els.rows.value,10);
+    BINS = ROWS + 1;
+    topY = 70;
+    binTopY = H - 150;
+    const usableH = binTopY - topY - 20;
+    pegGapY = usableH / ROWS;
+    // horizontal spacing so widest row + bins fit
+    pegGapX = Math.min(34, (W - 80) / (ROWS + 1));
+    pegs = [];
+    for(let r=0;r<ROWS;r++){
+      for(let i=0;i<=r;i++){
+        pegs.push({x: centerX + (i - r/2)*pegGapX, y: topY + r*pegGapY});
+      }
+    }
+    bins = new Array(BINS).fill(0);
+    stacked = [];
+    balls = [];
+    droppedCount = 0; landedCount = 0;
+  }
+
+  function binX(b){
+    // bin b (0..ROWS) centered like the bottom peg row gaps
+    return centerX + (b - ROWS/2)*pegGapX;
+  }
+
+  function spawnBall(){
+    // Precompute path: ROWS decisions, +1 (right) or -1 (left)
+    let rights = 0;
+    const decisions = [];
+    for(let r=0;r<ROWS;r++){
+      const right = Math.random() < 0.5;
+      decisions.push(right?1:-1);
+      if(right) rights++;
+    }
+    balls.push({
+      x: centerX + (Math.random()-0.5)*4,
+      y: topY - 24,
+      vx: 0, vy: 0,
+      row: 0,
+      offset: 0,            // cumulative half-steps
+      decisions,
+      rights,
+      targetX: centerX,
+      hue: 38 + Math.random()*14
+    });
+    droppedCount++;
+    els.dropped.textContent = droppedCount;
+  }
+
+  function updateBall(b){
+    b.vy += GRAV;
+    b.y += b.vy;
+    // ease horizontal toward current target
+    b.x += (b.targetX - b.x) * 0.18;
+
+    // When ball passes the next peg row, apply a decision
+    const nextRowY = topY + b.row*pegGapY;
+    if(b.row < ROWS && b.y >= nextRowY){
+      const dir = b.decisions[b.row];
+      b.offset += dir * 0.5;
+      b.targetX = centerX + b.offset*pegGapX;
+      b.vy *= 0.62;               // bounce damp for natural look
+      b.row++;
+    }
+
+    // Landed in a bin
+    if(b.y >= binTopY - BALL_R){
+      landBall(b);
+      return false;
+    }
+    return true;
+  }
+
+  function landBall(b){
+    const bin = b.rights;
+    bins[bin]++;
+    landedCount++;
+    els.landed.textContent = landedCount;
+    updateStats();
+  }
+
+  function updateStats(){
+    if(landedCount===0){ els.mean.textContent='—'; els.std.textContent='—'; return; }
+    let sum=0;
+    for(let i=0;i<BINS;i++) sum += i*bins[i];
+    const mean = sum/landedCount;
+    let v=0;
+    for(let i=0;i<BINS;i++) v += bins[i]*(i-mean)*(i-mean);
+    const std = Math.sqrt(v/landedCount);
+    els.mean.textContent = mean.toFixed(2);
+    els.std.textContent = std.toFixed(2);
+  }
+
+  // Theoretical binomial overlay
+  function binomPMF(n,k){
+    // log to avoid overflow
+    let logC=0;
+    for(let i=1;i<=k;i++) logC += Math.log(n-k+i)-Math.log(i);
+    return Math.exp(logC) * Math.pow(0.5,n);
+  }
+
+  function draw(){
+    ctx.clearRect(0,0,W,H);
+
+    // funnel / spout
+    ctx.fillStyle='rgba(255,255,255,.06)';
+    ctx.beginPath();
+    ctx.moveTo(centerX-26, topY-40);
+    ctx.lineTo(centerX+26, topY-40);
+    ctx.lineTo(centerX+7, topY-12);
+    ctx.lineTo(centerX-7, topY-12);
+    ctx.closePath(); ctx.fill();
+
+    // pegs
+    for(const p of pegs){
+      ctx.beginPath();
+      ctx.arc(p.x,p.y,3.2,0,Math.PI*2);
+      ctx.fillStyle='#9aa3d4';
+      ctx.fill();
+    }
+
+    // bin separators
+    ctx.strokeStyle='rgba(255,255,255,.08)';
+    ctx.lineWidth=1;
+    for(let b=0;b<=BINS;b++){
+      const x = binX(b-0.5);
+      ctx.beginPath();
+      ctx.moveTo(x,binTopY);
+      ctx.lineTo(x,H-4);
+      ctx.stroke();
+    }
+    // bin floor
+    const floorY = H - 22;            // leave room for count labels below
+    ctx.strokeStyle='rgba(255,255,255,.18)';
+    ctx.beginPath(); ctx.moveTo(binX(-0.5),binTopY); ctx.lineTo(binX(BINS-0.5),binTopY); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(binX(-0.5),floorY); ctx.lineTo(binX(BINS-0.5),floorY); ctx.stroke();
+
+    // count bars — auto-scaled so the tallest bar always fits the area
+    const maxCount = Math.max(1, ...bins);
+    const areaTop = binTopY + 8;
+    const maxBar = floorY - areaTop;   // available height for tallest bar
+
+    for(let i=0;i<BINS;i++){
+      const x = binX(i);
+      const bw = pegGapX*0.78;
+      const bh = (bins[i]/maxCount)*maxBar;
+      // bar
+      const grad = ctx.createLinearGradient(0, floorY-bh, 0, floorY);
+      grad.addColorStop(0, '#22d3ee');
+      grad.addColorStop(1, '#7c5cff');
+      ctx.fillStyle = bins[i] ? grad : 'rgba(255,255,255,.04)';
+      const r = Math.min(5, bw/2);
+      const yTop = floorY - bh;
+      ctx.beginPath();
+      ctx.moveTo(x-bw/2, floorY);
+      ctx.lineTo(x-bw/2, yTop+r);
+      ctx.quadraticCurveTo(x-bw/2, yTop, x-bw/2+r, yTop);
+      ctx.lineTo(x+bw/2-r, yTop);
+      ctx.quadraticCurveTo(x+bw/2, yTop, x+bw/2, yTop+r);
+      ctx.lineTo(x+bw/2, floorY);
+      ctx.closePath();
+      ctx.fill();
+
+      // count on top of bar
+      if(bins[i]>0){
+        ctx.fillStyle = '#e8ecff';
+        ctx.font = '700 11px -apple-system,Segoe UI,sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(bins[i], x, Math.max(areaTop+10, yTop-5));
+      }
+      // bin index label below floor
+      ctx.fillStyle = 'rgba(154,163,212,.8)';
+      ctx.font = '600 10px -apple-system,Segoe UI,sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(i, x, floorY+13);
+    }
+
+    // theoretical binomial curve, scaled to the same bar area
+    if(landedCount>0){
+      // expected count in bin i = landedCount * P(i); draw as fraction of maxCount
+      const scale = landedCount / maxCount;
+      ctx.strokeStyle='#ff7ab6';
+      ctx.lineWidth=2;
+      ctx.beginPath();
+      let started=false;
+      for(let i=0;i<BINS;i++){
+        const p = binomPMF(ROWS,i)*scale;
+        const x = binX(i);
+        const y = floorY - p*maxBar;
+        if(!started){ctx.moveTo(x,y);started=true;} else ctx.lineTo(x,y);
+      }
+      ctx.stroke();
+      for(let i=0;i<BINS;i++){
+        const p = binomPMF(ROWS,i)*scale;
+        const x = binX(i);
+        const y = floorY - p*maxBar;
+        ctx.beginPath(); ctx.arc(x,y,2.6,0,Math.PI*2);
+        ctx.fillStyle='#ff7ab6'; ctx.fill();
+      }
+    }
+
+    // falling balls
+    for(const b of balls){
+      // glow
+      ctx.beginPath();
+      ctx.arc(b.x,b.y,BALL_R+3,0,Math.PI*2);
+      ctx.fillStyle=`hsla(${b.hue} 95% 60% / .18)`;
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(b.x,b.y,BALL_R,0,Math.PI*2);
+      ctx.fillStyle=`hsl(${b.hue} 95% 62%)`;
+      ctx.fill();
+    }
+  }
+
+  function step(){
+    // streaming drops
+    if(streaming && toDrop>0){
+      const rate = parseInt(els.speed.value,10); // 1..5
+      dropTimer += rate;
+      while(dropTimer>=4 && toDrop>0){
+        spawnBall();
+        toDrop--;
+        dropTimer-=4;
+      }
+      if(toDrop<=0){ streaming=false; updateButtons(); }
+    }
+    // update balls
+    balls = balls.filter(updateBall);
+    draw();
+    requestAnimationFrame(step);
+  }
+
+  function updateButtons(){
+    els.start.textContent = streaming ? '▶ Running…' : '▶ Start';
+    els.start.disabled = streaming;
+    els.stop.disabled = !streaming;
+  }
+
+  // Events
+  els.drop.addEventListener('click', ()=> spawnBall());
+  els.start.addEventListener('click', ()=>{
+    toDrop = parseInt(els.balls.value,10);
+    streaming = true; dropTimer=0;
+    updateButtons();
+  });
+  els.stop.addEventListener('click', ()=>{
+    streaming=false; toDrop=0; updateButtons();
+  });
+  els.reset.addEventListener('click', ()=>{
+    streaming=false; toDrop=0;
+    setupGeometry();
+    els.dropped.textContent='0'; els.landed.textContent='0';
+    els.mean.textContent='—'; els.std.textContent='—';
+    updateButtons();
+  });
+
+  els.balls.addEventListener('input', ()=> els.ballsVal.textContent = els.balls.value);
+  els.rows.addEventListener('input', ()=>{
+    els.rowsVal.textContent = els.rows.value;
+    streaming=false; toDrop=0;
+    setupGeometry();
+    els.dropped.textContent='0'; els.landed.textContent='0';
+    els.mean.textContent='—'; els.std.textContent='—';
+    updateButtons();
+  });
+  const speedNames={1:'Slow',2:'Relaxed',3:'Normal',4:'Fast',5:'Turbo'};
+  els.speed.addEventListener('input', ()=> els.speedVal.textContent = speedNames[els.speed.value]);
+
+  // init
+  setupGeometry();
+  updateButtons();
+  step();
+})();
+</script>
+</body>
+</html>
